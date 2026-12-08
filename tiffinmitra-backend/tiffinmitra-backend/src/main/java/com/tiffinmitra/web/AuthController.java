@@ -11,6 +11,7 @@ import java.util.Map;
 @RestController @RequestMapping("/api/auth")
 public class AuthController {
     record RegisterReq(@NotBlank String name, @Email String email, @Size(min = 8) String password,
+                       @NotBlank @Pattern(regexp = "^[6-9][0-9]{9}$", message = "Enter a valid 10-digit mobile number") String phone,
                        Role role, String businessName,
                        String address, String area, String city, String state, String pincode,
                        @DecimalMin("-90") @DecimalMax("90") Double latitude,
@@ -29,6 +30,7 @@ public class AuthController {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Email already registered"));
         var u = new AppUser();
         u.setName(r.name()); u.setEmail(r.email()); u.setPassword(enc.encode(r.password()));
+        u.setPhone(r.phone());
         u.setRole(r.role()); u.setBusinessName(r.businessName());
         u.setApproved(r.role() == Role.CUSTOMER);
         if (r.role() == Role.PROVIDER) {   // location is stored for providers only

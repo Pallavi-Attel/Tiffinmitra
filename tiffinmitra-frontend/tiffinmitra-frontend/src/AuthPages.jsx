@@ -61,7 +61,7 @@ export function Login() {
 }
 
 export function Register() {
-  const [f, setF] = useState({ name: '', email: '', password: '', role: 'CUSTOMER', businessName: '', address: '', area: '', city: '', state: '', pincode: '', latitude: '', longitude: '' });
+  const [f, setF] = useState({ name: '', email: '', phone: '', password: '', role: 'CUSTOMER', businessName: '', address: '', area: '', city: '', state: '', pincode: '', latitude: '', longitude: '' });
   const [err, setErr] = useState('');
   const [ok, setOk] = useState('');
   const [loading, setLoading] = useState(false);
@@ -134,6 +134,7 @@ export function Register() {
               </div>
             </>}
             <label>Email address<input placeholder="you@example.com" type="email" required value={f.email} onChange={set('email')} /></label>
+            <label>Mobile number<input placeholder="10-digit mobile number" inputMode="numeric" pattern="[6-9][0-9]{9}" maxLength={10} required value={f.phone} onChange={set('phone')} /></label>
             <label>Password<input placeholder="At least 8 characters" type="password" minLength={8} required value={f.password} onChange={set('password')} /></label>
             {err && <p className="alert alert-error">{err}</p>}
             {ok && <p className="alert alert-success">{ok}</p>}

@@ -8,6 +8,7 @@ public class AppUser {
     private String name;
     @Column(unique = true, nullable = false) private String email;
     @JsonIgnore private String password;
+    @JsonIgnore private String phone;   // 10-digit Indian mobile, never sent to the browser
     @Enumerated(EnumType.STRING) private Role role;
     private String businessName;
     private boolean approved;

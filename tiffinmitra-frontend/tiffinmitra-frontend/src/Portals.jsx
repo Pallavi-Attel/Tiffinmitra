@@ -31,6 +31,42 @@ export function Customer() {
   const [qty, setQty] = useState({});
   const [msg, setMsg] = useState('');
 
+  // Nearest kitchens
+  const [coords, setCoords] = useState(null);
+  const [radius, setRadius] = useState(5);
+  const [kitchens, setKitchens] = useState(null);
+  const [kitchenId, setKitchenId] = useState(null);
+  const [locMsg, setLocMsg] = useState('');
+  const [locating, setLocating] = useState(false);
+
+  const loadKitchens = async (c, r) => {
+    try {
+      setKitchens(await api(`/providers/nearby?lat=${c.lat}&lng=${c.lng}&radiusKm=${r}`));
+      setLocMsg('');
+    } catch (e) { setLocMsg(e.message); }
+  };
+
+  const findNearby = () => {
+    if (!navigator.geolocation) { setLocMsg('Location is not supported by this browser.'); return; }
+    setLocating(true); setLocMsg('');
+    navigator.geolocation.getCurrentPosition(
+      ({ coords: p }) => {
+        const c = { lat: p.latitude, lng: p.longitude };
+        setCoords(c); setKitchenId(null);
+        loadKitchens(c, radius).finally(() => setLocating(false));
+      },
+      () => { setLocating(false); setLocMsg('Could not get your location. Please allow location access in your browser.'); },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
+
+  const changeRadius = (r) => {
+    setRadius(r); setKitchenId(null);
+    if (coords) loadKitchens(coords, r);
+  };
+
+  const shownMenu = kitchenId ? menu?.filter((m) => m.provider?.id === kitchenId) : menu;
+
   const order = async (id) => {
     setMsg('');
     try {
@@ -43,10 +79,7 @@ export function Customer() {
   const pay = async (o) => {
     setMsg('');
     try {
-      const d = await api('/payments/create/' + o.id, {
-        method: 'POST',
-        body: { frontendUrl: window.location.origin },
-      });
+      const d = await api('/payments/create/' + o.id, { method: 'POST' });
       await new Promise((res, rej) => {
         if (window.Cashfree) return res();
         const s = document.createElement('script');
@@ -55,8 +88,12 @@ export function Customer() {
         document.head.appendChild(s);
       });
       const cashfree = window.Cashfree({ mode: d.mode });
-      cashfree.checkout({ paymentSessionId: d.paymentSessionId, redirectTarget: '_self' });
+      const result = await cashfree.checkout({ paymentSessionId: d.paymentSessionId, redirectTarget: '_modal' });
+      if (result.error) { setMsg(result.error.message || 'Payment failed'); return; }
+      await api('/payments/verify/' + o.id, { method: 'POST' });
+      setMsg(`Payment successful. Order #${o.id} is confirmed.`);
     } catch (e) { setMsg(e.message); }
+    reloadOrders();
   };
 
   const cancelOrder = async (o) => {
@@ -67,26 +104,14 @@ export function Customer() {
     } catch (e) { setMsg(e.message); }
     reloadOrders();
   };
-
-  // After Cashfree sends the customer back (?pay=ORDER_ID), ask the backend to verify the payment.
-  useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get('pay');
-    if (!id) return;
-    window.history.replaceState({}, '', window.location.pathname);
-    let tries = 0;
-    const check = async () => {
-      try {
-        await api('/payments/verify/' + id, { method: 'POST' });
-        setMsg(`Payment successful. Order #${id} is confirmed.`);
-        reloadOrders();
-      } catch (e) {
-        if (++tries < 5) setTimeout(check, 2000);
-        else { setMsg(e.message); reloadOrders(); }
-      }
-    };
-    check();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    const cancelPaid = async (o) => {
+    if (!window.confirm(`Cancel order #${o.id} and refund ${inr(o.totalAmount)}?`)) return;
+    try {
+      const r = await api('/payments/refund/' + o.id, { method: 'POST' });
+      setMsg(`Order #${o.id} cancelled. Refund of ${inr(o.totalAmount)} started (${r.refundStatus}).`);
+    } catch (e) { setMsg(e.message); }
+    reloadOrders();
+  };
 
   return (
     <div className="portal">
@@ -97,12 +122,41 @@ export function Customer() {
         <span className="banner-sparkle sparkle-one">✦</span><span className="banner-sparkle sparkle-two">✧</span>
       </section>
       {msg && <p className="alert alert-success">{msg}</p>}
+
       <section className="section-block">
-        <div className="section-title"><div><span className="eyebrow">FRESH FROM THE KITCHEN</span><h2>Today's menu</h2></div><span className="soft-pill">{menu?.length ?? '…'} meals available</span></div>
+        <div className="section-title">
+          <div><span className="eyebrow">CLOSE TO YOU</span><h2>Kitchens near you</h2></div>
+          <div className="nearby-controls">
+            <select value={radius} onChange={(e) => changeRadius(Number(e.target.value))} aria-label="Search radius">
+              <option value={2}>Within 2 km</option>
+              <option value={5}>Within 5 km</option>
+              <option value={10}>Within 10 km</option>
+            </select>
+            <button className="button button-primary button-small" onClick={findNearby} disabled={locating}>{locating ? 'Locating…' : '⌖ Use my location'}</button>
+          </div>
+        </div>
+        {locMsg && <p className="alert alert-error">{locMsg}</p>}
+        {kitchens === null && !locMsg && <p className="muted">Allow location access to see the closest kitchens first. Your location is used only for this search.</p>}
+        {kitchens?.length === 0 && <EmptyState icon="📍" title="No kitchens found nearby" text="Try a larger radius. Kitchens appear here once they have saved their location." />}
+        {kitchens?.length > 0 && (
+          <div className="kitchen-list">
+            <button className={'kitchen-chip' + (kitchenId === null ? ' active' : '')} onClick={() => setKitchenId(null)}><b>All kitchens</b><span>Show every menu</span></button>
+            {kitchens.map((k) => (
+              <button key={k.id} className={'kitchen-chip' + (kitchenId === k.id ? ' active' : '')} onClick={() => setKitchenId(k.id)}>
+                <b>{k.businessName}</b>
+                <span>{[k.area, k.city].filter(Boolean).join(', ')} · {k.distanceKm} km</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="section-block">
+        <div className="section-title"><div><span className="eyebrow">FRESH FROM THE KITCHEN</span><h2>Today's menu</h2></div><span className="soft-pill">{shownMenu?.length ?? '…'} meals available</span></div>
         {mErr && <p className="alert alert-error">{mErr}</p>}
-        {menu?.length === 0 && <EmptyState icon="🍽️" title="No meals on this date" text="Try another date to discover available tiffins." />}
+        {shownMenu?.length === 0 && <EmptyState icon="🍽️" title="No meals found" text={kitchenId ? 'This kitchen has no meals on this date. Try another date or kitchen.' : 'Try another date to discover available tiffins.'} />}
         <div className="meal-grid">
-          {menu?.map((m, index) => (
+          {shownMenu?.map((m, index) => (
             <article className="meal-card" key={m.id}>
               <div className={`meal-art meal-art-${index % 4}`}><span className="meal-emoji">{['🍛','🥗','🍱','🥘'][index % 4]}</span><span className="meal-label">HOMEMADE</span></div>
               <div className="meal-content">
@@ -116,19 +170,58 @@ export function Customer() {
         </div>
         {menu === null && !mErr && <div className="loading-line">Finding fresh meals for you…</div>}
       </section>
+
       <section className="section-block">
         <div className="section-title"><div><span className="eyebrow">YOUR FOOD JOURNEY</span><h2>My orders</h2></div><span className="soft-pill">{orders?.length ?? '…'} total orders</span></div>
         {!orders?.length && orders !== null && <EmptyState icon="🧾" title="No orders yet" text="Your next delicious meal is just a few clicks away." />}
         <div className="orders-list">
           {orders?.slice().reverse().map((o) => (
-            <article className="order-card" key={o.id}>
-              <div className="order-icon">🍱</div>
-              <div className="order-info"><b>{o.menuItem.dishName}</b><span>Order #{o.id} · {o.menuItem.menuDate} · Qty {o.quantity}</span></div>
-              <strong className="order-total">{inr(o.totalAmount)}</strong>
-              <span className={'status-pill ' + o.status}>{o.status.replace('_', ' ')}</span>
-              {o.status === 'PENDING_PAYMENT' && <button className="button button-primary button-small" onClick={() => pay(o)}>Pay now →</button>}
-              {o.status === 'PENDING_PAYMENT' && <button className="button button-light button-small" onClick={() => cancelOrder(o)}>Cancel</button>}
-            </article>
+            
+<article className="order-card" key={o.id}>
+  <div className="order-icon">🍱</div>
+
+  <div className="order-info">
+    <b>{o.menuItem?.dishName || 'Tiffin order'}</b>
+    <span>
+      Order #{o.id} · {o.menuItem?.menuDate} · Qty {o.quantity}
+    </span>
+  </div>
+
+  <div className="order-bill">
+    <strong className="order-total">{inr(o.totalAmount)}</strong>
+    <small>
+      Food {inr(o.foodAmount)} + Platform fee {inr(o.platformFee)}
+    </small>
+  </div>
+
+  <span className={'status-pill ' + o.status}>
+    {o.status.replace('_', ' ')}
+  </span>
+
+  {o.refundId && (
+    <small className="muted">
+      Refund: {String(o.refundStatus || 'pending').toLowerCase()}
+    </small>
+  )}
+
+  {o.status === 'PENDING_PAYMENT' && (
+    <>
+      <button className="button button-primary button-small" onClick={() => pay(o)}>
+        Pay now →
+      </button>
+      <button className="button button-light button-small" onClick={() => cancelOrder(o)}>
+        Cancel
+      </button>
+    </>
+  )}
+
+  {o.status === 'CONFIRMED' && (
+    <button className="button button-light button-small" onClick={() => cancelPaid(o)}>
+      Cancel and refund
+    </button>
+  )}
+</article>
+
           ))}
         </div>
       </section>
@@ -191,19 +284,24 @@ export function Provider() {
     </div>
   );
 }
-
 export function Admin() {
   const [list, err, reload] = useLoad(() => api('/admin/providers/pending'), []);
+  const [stats, , reloadStats] = useLoad(() => api('/admin/stats'), []);
   const [msg, setMsg] = useState('');
   const approve = async (id) => {
-    try { await api(`/admin/providers/${id}/approve`, { method: 'PATCH' }); setMsg('Provider approved successfully.'); reload(); }
+    try { await api(`/admin/providers/${id}/approve`, { method: 'PATCH' }); setMsg('Provider approved successfully.'); reload(); reloadStats(); }
     catch (e) { setMsg(e.message); }
   };
 
   return (
     <div className="portal">
-      <PageHeading eyebrow="KEEP THE COMMUNITY THRIVING" title="Admin dashboard" description="Review local kitchens and help trusted providers join TiffinMitra." />
-      <div className="admin-banner"><div><span className="eyebrow eyebrow-light">COMMUNITY FIRST</span><h2>Good kitchens make<br />great communities.</h2><p>Review provider details before approving their account.</p></div><div className="admin-illustration">🏡</div></div>
+      <PageHeading eyebrow="KEEP THE COMMUNITY THRIVING" title="Admin dashboard" description="Review local kitchens and keep an eye on the platform." />
+      <div className="stats-grid">
+        <div className="stat-card"><span className="stat-icon">💰</span><span>Platform fees</span><b>{stats ? inr(stats.platformRevenue) : '—'}</b><small>Gross, before gateway charges</small></div>
+        <div className="stat-card"><span className="stat-icon">📦</span><span>Paid orders</span><b>{stats?.paidOrders ?? '—'}</b><small>{stats ? `${stats.unpaidOrders} unpaid · ${stats.cancelledOrders} cancelled` : ''}</small></div>
+        <div className="stat-card"><span className="stat-icon">🍲</span><span>Food sales</span><b>{stats ? inr(stats.foodSales) : '—'}</b><small>Owed to kitchens</small></div>
+        <div className="stat-card"><span className="stat-icon">🏡</span><span>Approved kitchens</span><b>{stats?.approvedKitchens ?? '—'}</b><small>Live on the platform</small></div>
+      </div>
       <section className="panel-card admin-panel">
         <div className="section-title"><div><span className="eyebrow">PROVIDER ONBOARDING</span><h2>Pending approvals</h2></div><span className="soft-pill">{list?.length ?? '…'} waiting</span></div>
         {err && <p className="alert alert-error">{err}</p>}

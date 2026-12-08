@@ -1,10 +1,8 @@
-
 package com.tiffinmitra.model;
-
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
-
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
@@ -18,18 +16,17 @@ public class CustomerOrder {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // Providers see the customer's name only, not their email
     @ManyToOne(optional = false)
+    @JsonIgnoreProperties({"email", "address", "pincode", "state", "latitude", "longitude"})
     private AppUser customer;
 
     @ManyToOne(optional = false)
     private MenuItem menuItem;
 
     private int quantity;
-
     private BigDecimal foodAmount;
-
     private BigDecimal platformFee;
-
     private BigDecimal totalAmount;
 
     @Enumerated(EnumType.STRING)
@@ -37,12 +34,16 @@ public class CustomerOrder {
 
     private String paymentRef;
 
-    // Existing Razorpay integration field
+    // Gateway order id (Cashfree order id is stored here; the column name is historical)
     private String razorpayOrderId;
 
-    // New PhonePe integration field
+    // Kept for the PhonePe code, which is not in use at the moment
     @Column(unique = true)
     private String phonepeOrderId;
+
+    // Refund details, filled in when a paid order is cancelled
+    private String refundId;
+    private String refundStatus;
 
     private LocalDateTime createdAt = LocalDateTime.now();
 }

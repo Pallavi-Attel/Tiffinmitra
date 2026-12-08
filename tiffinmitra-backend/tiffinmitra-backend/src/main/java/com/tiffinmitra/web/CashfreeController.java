@@ -108,6 +108,14 @@ public class CashfreeController {
         if (o.getStatus() != OrderStatus.PENDING_PAYMENT)
             return ResponseEntity.badRequest().body(Map.of("error", "Order is not awaiting payment"));
 
+        // Cashfree needs a valid mobile number. Sandbox falls back to a dummy number; production refuses.
+        String phone = o.getCustomer().getPhone();
+        if (phone == null || !phone.matches("[6-9][0-9]{9}")) {
+            if (!baseUrl.contains("sandbox"))
+                return ResponseEntity.badRequest().body(Map.of("error", "Please add a valid 10-digit mobile number to your account before paying"));
+            phone = "9999999999";   // sandbox testing only
+        }
+
         String cfOrderId = "tm" + o.getId() + "_" + System.currentTimeMillis();
         try {
             JsonNode cf = http().post().uri("/orders")
@@ -118,7 +126,7 @@ public class CashfreeController {
                             "order_currency", "INR",
                             "customer_details", Map.of(
                                     "customer_id", "cust" + o.getCustomer().getId(),
-                                    "customer_phone", "9999999999",   // TODO: collect the real phone number before going live
+                                    "customer_phone", phone,
                                     "customer_email", o.getCustomer().getEmail(),
                                     "customer_name", o.getCustomer().getName())))
                     .retrieve().body(JsonNode.class);
