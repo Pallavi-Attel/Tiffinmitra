@@ -1,0 +1,8 @@
+node_modules/
+target/
+dist/
+.env
+*.bak
+API.txt
+body.json
+log.txt
