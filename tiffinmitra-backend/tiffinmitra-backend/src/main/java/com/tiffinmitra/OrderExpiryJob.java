@@ -45,6 +45,12 @@ public class OrderExpiryJob {
                             expiryTime
                     );
 
+                       // Leave orders alone if a payment attempt has started in the last 2 hours
+            LocalDateTime attemptCutoff = LocalDateTime.now().minusHours(2);
+            expiredOrders = expiredOrders.stream()
+                    .filter(o -> o.getRazorpayOrderId() == null || o.getCreatedAt().isBefore(attemptCutoff))
+                    .toList();
+
             if (expiredOrders.isEmpty()) {
                 return;
             }

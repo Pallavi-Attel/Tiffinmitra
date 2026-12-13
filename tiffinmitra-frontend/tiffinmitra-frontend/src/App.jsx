@@ -1,7 +1,8 @@
-import { Routes, Route, Navigate, Link, useNavigate } from 'react-router-dom';
+import { Routes, Route, Navigate, Link, useLocation } from 'react-router-dom';
 import { getAuth, setAuth } from './api.js';
 import { Login, Register } from './AuthPages.jsx';
 import { Customer, Provider, Admin } from './Portals.jsx';
+import Landing from './Landing.jsx';
 
 const home = { CUSTOMER: '/customer', PROVIDER: '/provider', ADMIN: '/admin' };
 
@@ -13,11 +14,10 @@ function Guard({ role, children }) {
 }
 
 function Header() {
-  const nav = useNavigate();
   const a = getAuth();
   return (
     <header className="topbar">
-      <Link to={a ? home[a.role] : '/login'} className="brand">
+      <Link to={a ? home[a.role] : '/'} className="brand">
         <span className="brand-mark">t</span>
         <span>Tiffin<span className="brand-highlight">Mitra</span><small>HOMEMADE HAPPINESS</small></span>
       </Link>
@@ -27,7 +27,7 @@ function Header() {
           <div className="user-menu">
             <span className="avatar">{(a.name || 'U').charAt(0).toUpperCase()}</span>
             <span className="user-name">{a.name}<small>{a.role.toLowerCase()}</small></span>
-            <button className="button button-ghost button-small" onClick={() => { setAuth(null); nav('/login'); }}>Log out</button>
+            <button className="button button-ghost button-small" onClick={() => { setAuth(null); window.location.href = '/'; }}>Log out</button>
           </div>
         ) : (
           <Link className="button button-dark button-small" to="/login">Sign in <span>↗</span></Link>
@@ -39,6 +39,11 @@ function Header() {
 
 export default function App() {
   const a = getAuth();
+  const { pathname } = useLocation();
+
+  // Visitors who are not logged in see the landing page at "/"
+  if (pathname === '/' && !a) return <Landing />;
+
   return (
     <div className="app-shell">
       <Header />
