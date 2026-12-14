@@ -41,12 +41,34 @@ public class AuthController {
         users.save(u);
         return ResponseEntity.status(HttpStatus.CREATED).body(u);
     }
-    @PostMapping("/login")
-    public ResponseEntity<?> login(@Valid @RequestBody LoginReq r) {
-        var u = users.findByEmail(r.email()).orElse(null);
-        if (u == null || !enc.matches(r.password(), u.getPassword()))
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Invalid credentials"));
-        return ResponseEntity.ok(Map.of("token", jwt.create(u.getEmail(), u.getRole().name()),
-            "role", u.getRole(), "approved", u.isApproved(), "name", u.getName()));
+@PostMapping("/login")
+public ResponseEntity<?> login(@Valid @RequestBody LoginReq r) {
+
+    String email = r.email().trim();
+
+    var u = users.findByEmail(email).orElse(null);
+
+    if (u == null) {
+        System.out.println("LOGIN DEBUG: USER NOT FOUND");
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(Map.of("error", "Invalid credentials"));
     }
+
+    boolean passwordMatches = enc.matches(r.password(), u.getPassword());
+
+    System.out.println("LOGIN DEBUG: USER FOUND");
+    System.out.println("LOGIN DEBUG: PASSWORD MATCHES = " + passwordMatches);
+
+    if (!passwordMatches) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(Map.of("error", "Invalid credentials"));
+    }
+
+    return ResponseEntity.ok(Map.of(
+            "token", jwt.create(u.getEmail(), u.getRole().name()),
+            "role", u.getRole(),
+            "approved", u.isApproved(),
+            "name", u.getName()
+    ));
+}
 }
