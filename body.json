@@ -1,0 +1,11 @@
+{
+  "merchantOrderId": "TM17XTEST001",
+  "amount": 2600,
+  "expireAfter": 1200,
+  "paymentFlow": {
+    "type": "PG_CHECKOUT",
+    "merchantUrls": {
+      "redirectUrl": "http://localhost:5173/customer?pay=17"
+    }
+  }
+}
