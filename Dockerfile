@@ -1,15 +1,23 @@
 
-FROM maven:3.9-eclipse-temurin-17 AS build
+# Stage 1: Build application
+FROM maven:3.9-eclipse-temurin-25 AS build
 
 WORKDIR /app
 
+# Copy Maven configuration
 COPY pom.xml .
+
+# Download dependencies
 RUN mvn -q -B dependency:go-offline
 
+# Copy source code
 COPY src ./src
+
+# Build application
 RUN mvn -q -B clean package -DskipTests
 
-FROM eclipse-temurin:17-jre
+# Stage 2: Run application
+FROM eclipse-temurin:25-jre
 
 WORKDIR /app
 
