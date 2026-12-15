@@ -41,23 +41,32 @@ public class AuthController {
         users.save(u);
         return ResponseEntity.status(HttpStatus.CREATED).body(u);
     }
+
 @PostMapping("/login")
 public ResponseEntity<?> login(@Valid @RequestBody LoginReq r) {
 
-    String email = r.email().trim();
+    String email = r.email().trim().toLowerCase();
 
     var u = users.findByEmail(email).orElse(null);
 
     if (u == null) {
         System.out.println("LOGIN DEBUG: USER NOT FOUND");
+        System.out.println("LOGIN EMAIL: " + email);
+
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                 .body(Map.of("error", "Invalid credentials"));
     }
 
+    System.out.println("========== LOGIN DEBUG ==========");
+    System.out.println("USER ID: " + u.getId());
+    System.out.println("USER EMAIL: " + u.getEmail());
+    System.out.println("USER ROLE: " + u.getRole());
+    System.out.println("USER APPROVED: " + u.isApproved());
+
     boolean passwordMatches = enc.matches(r.password(), u.getPassword());
 
-    System.out.println("LOGIN DEBUG: USER FOUND");
-    System.out.println("LOGIN DEBUG: PASSWORD MATCHES = " + passwordMatches);
+    System.out.println("PASSWORD MATCHES: " + passwordMatches);
+    System.out.println("=================================");
 
     if (!passwordMatches) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
@@ -66,9 +75,10 @@ public ResponseEntity<?> login(@Valid @RequestBody LoginReq r) {
 
     return ResponseEntity.ok(Map.of(
             "token", jwt.create(u.getEmail(), u.getRole().name()),
-            "role", u.getRole(),
+            "role", u.getRole().name(),
             "approved", u.isApproved(),
             "name", u.getName()
     ));
 }
+
 }
