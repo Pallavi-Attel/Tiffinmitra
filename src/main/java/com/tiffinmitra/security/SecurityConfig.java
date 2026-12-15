@@ -39,30 +39,50 @@ public class SecurityConfig {
         return http
             .csrf(c -> c.disable())
             .cors(c -> c.configurationSource(cors))
+
+            .httpBasic(h -> h.disable())
+            .formLogin(h -> h.disable())
+            .logout(h -> h.disable())
+
             .sessionManagement(s ->
-                s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                s.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+            )
+
             .exceptionHandling(e ->
                 e.authenticationEntryPoint(
-                    new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+                    new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)
+                )
+            )
+
             .authorizeHttpRequests(a -> a
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers("/error").permitAll()
                 .requestMatchers("/api/auth/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/menus").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/payments/webhook").permitAll()
-                .anyRequest().authenticated())
-            .addFilterBefore(f, UsernamePasswordAuthenticationFilter.class)
+                .anyRequest().authenticated()
+            )
+
+            .addFilterBefore(
+                f,
+                UsernamePasswordAuthenticationFilter.class
+            )
+
             .build();
     }
 
     @Bean
     CorsConfigurationSource corsConfigurationSource(
-            @Value("${app.cors-origins:}") String extraOrigins) {
+            @Value("${app.cors-origins:}") String extraOrigins
+    ) {
 
         var c = new CorsConfiguration();
 
         List<String> origins = new ArrayList<>(
-            List.of("http://localhost:*", "http://127.0.0.1:*")
+            List.of(
+                "http://localhost:*",
+                "http://127.0.0.1:*"
+            )
         );
 
         for (String o : extraOrigins.split(",")) {
@@ -72,9 +92,11 @@ public class SecurityConfig {
         }
 
         c.setAllowedOriginPatterns(origins);
+
         c.setAllowedMethods(
             List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
         );
+
         c.setAllowedHeaders(List.of("*"));
 
         var s = new UrlBasedCorsConfigurationSource();
