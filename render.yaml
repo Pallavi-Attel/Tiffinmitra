@@ -1,0 +1,42 @@
+databases:
+  - name: tiffinmitra-db
+    plan: free
+    databaseName: tiffinmitra
+    user: tiffinmitra
+
+services:
+  - type: web
+    name: tiffinmitra-backend
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free
+    envVars:
+      - key: DB_HOST
+        fromDatabase: { name: tiffinmitra-db, property: host }
+      - key: DB_PORT
+        fromDatabase: { name: tiffinmitra-db, property: port }
+      - key: DB_NAME
+        fromDatabase: { name: tiffinmitra-db, property: database }
+      - key: DB_USER
+        fromDatabase: { name: tiffinmitra-db, property: user }
+      - key: DB_PASSWORD
+        fromDatabase: { name: tiffinmitra-db, property: password }
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false   # paste frontend URL after first deploy
+
+  - type: web
+    name: tiffinmitra-frontend
+    runtime: static
+    rootDir: tiffinmitra-frontend/tiffinmitra-frontend
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist   # use "build" if Create React App
+    envVars:
+      - key: VITE_API_URL
+        sync: false   # paste backend URL after first deploy
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
