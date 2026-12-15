@@ -104,4 +104,13 @@ public class SecurityConfig {
 
         return s;
     }
+    @Bean
+org.springframework.security.core.userdetails.UserDetailsService
+userDetailsService() {
+    return username -> {
+        throw new org.springframework.security.core.userdetails.UsernameNotFoundException(
+            "Default authentication is disabled"
+        );
+    };
+}
 }
